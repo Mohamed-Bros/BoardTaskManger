@@ -1,0 +1,656 @@
+@page "/"
+@rendermode InteractiveServer
+@using TaskManger.Models
+@inject TaskManger.Services.BoardStateStore Store
+
+<PageTitle>TaskFlow</PageTitle>
+
+@if (!IsReady)
+{
+    <div class="loading-state">جارٍ تحميل مساحة العمل...</div>
+}
+else
+{
+    <div class="workspace">
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-mark"><span></span><span></span></div>
+                <span>TaskFlow</span>
+            </div>
+
+            <nav class="main-nav">
+                <button class="nav-item @(CurrentView == "board" ? "active" : "")" @onclick='() => SetView("board")'>
+                    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                    <span>لوحاتي</span>
+                </button>
+                <button class="nav-item @(CurrentView == "activity" ? "active" : "")" @onclick='() => SetView("activity")'>
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                    <span>النشاط الأخير</span>
+                </button>
+                <button class="nav-item @(CurrentView == "favorites" ? "active" : "")" @onclick='() => SetView("favorites")'>
+                    <svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>
+                    <span>المفضلة</span>
+                </button>
+            </nav>
+
+            <div class="nav-section">
+                <div class="nav-section-title">
+                    <span>مساحاتي</span>
+                    <button title="إضافة مساحة عمل" @onclick="StartAddWorkspace">+</button>
+                </div>
+                @foreach (var workspace in State.Workspaces)
+                {
+                    <button class="workspace-row @(workspace.Id == State.ActiveWorkspaceId && CurrentView == "board" ? "selected" : "")"
+                            @onclick="() => SelectWorkspace(workspace)">
+                        <span class="workspace-dot @(workspace.Id == State.ActiveWorkspaceId ? "purple" : "blue")"></span>
+                        <span>@workspace.Name</span>
+                    </button>
+                }
+                @if (AddingWorkspace)
+                {
+                    <div class="workspace-create">
+                        <input @bind="NewWorkspaceName" @bind:event="oninput" @onkeydown="HandleWorkspaceKey"
+                               placeholder="اسم المساحة..." autofocus />
+                        <div>
+                            <button class="confirm-add" @onclick="AddWorkspace">إنشاء</button>
+                            <button class="cancel-add" @onclick="CancelAddWorkspace">×</button>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div class="sidebar-user">
+                <div class="avatar">س</div>
+                <div class="user-copy">
+                    <strong>سارة أحمد</strong>
+                    <span>مساحة العمل</span>
+                </div>
+            </div>
+        </aside>
+
+        <main class="board-area">
+            <header class="topbar">
+                <div class="breadcrumb">
+                    <span>مساحاتي</span>
+                    <span class="chevron">‹</span>
+                    <strong>@CurrentWorkspace.Name</strong>
+                </div>
+                <div class="top-actions">
+                    @if (CurrentView == "board")
+                    {
+                        <label class="search-box">
+                            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>
+                            <input placeholder="ابحث في البطاقات..." @bind="SearchText" @bind:event="oninput" />
+                        </label>
+                        <button class="add-task" @onclick="OpenNewCard"><span>+</span> إضافة مهمة</button>
+                    }
+                </div>
+            </header>
+
+            @if (CurrentView == "activity")
+            {
+                <section class="content-view">
+                    <h1>النشاط الأخير</h1>
+                    <p class="view-subtitle">آخر التغييرات التي أجريتها على مساحات العمل.</p>
+                    @if (State.Activity.Count == 0)
+                    {
+                        <div class="empty-state">سيظهر نشاطك هنا بعد إجراء تغييرات على اللوحة.</div>
+                    }
+                    else
+                    {
+                        <div class="activity-list">
+                            @foreach (var activity in State.Activity.OrderByDescending(item => item.CreatedAt))
+                            {
+                                <article class="activity-item">
+                                    <span class="activity-dot"></span>
+                                    <div>
+                                        <p>@activity.Description</p>
+                                        <span>@activity.WorkspaceName · @activity.CreatedAt.ToLocalTime().ToString("yyyy/MM/dd  HH:mm")</span>
+                                    </div>
+                                </article>
+                            }
+                        </div>
+                    }
+                </section>
+            }
+            else if (CurrentView == "favorites")
+            {
+                <section class="content-view">
+                    <h1>المفضلة</h1>
+                    <p class="view-subtitle">مساحات العمل والبطاقات التي أضفتها إلى المفضلة.</p>
+                    <h2 class="section-heading">مساحات العمل</h2>
+                    <div class="favorite-grid">
+                        @foreach (var workspace in State.Workspaces.Where(item => item.IsFavorite))
+                        {
+                            <button class="favorite-workspace" @onclick="() => SelectWorkspace(workspace)">
+                                <span class="workspace-dot purple"></span>
+                                <strong>@workspace.Name</strong>
+                                <span>@workspace.Lists.Count قائمة</span>
+                            </button>
+                        }
+                    </div>
+                    <h2 class="section-heading">البطاقات</h2>
+                    <div class="favorite-grid">
+                        @foreach (var entry in FavoriteCards)
+                        {
+                            <button class="favorite-workspace favorite-card" @onclick="() => OpenFavoriteCard(entry.Workspace, entry.Card)">
+                                <span class="label purple">@entry.Workspace.Name</span>
+                                <strong>@entry.Card.Title</strong>
+                                <span>@entry.List.Title</span>
+                            </button>
+                        }
+                    </div>
+                    @if (!State.Workspaces.Any(item => item.IsFavorite) && FavoriteCards.Count == 0)
+                    {
+                        <div class="empty-state">أضف مساحة أو بطاقة إلى المفضلة لتظهر هنا.</div>
+                    }
+                </section>
+            }
+            else
+            {
+                <section class="board-header">
+                    <div class="board-title-row">
+                        <div class="board-title">
+                            <h1>@CurrentWorkspace.Name</h1>
+                            <button class="star @(CurrentWorkspace.IsFavorite ? "filled" : "")"
+                                    @onclick="ToggleWorkspaceFavorite"
+                                    title="@(CurrentWorkspace.IsFavorite ? "إزالة من المفضلة" : "إضافة إلى المفضلة")">
+                                @(CurrentWorkspace.IsFavorite ? "★" : "☆")
+                            </button>
+                        </div>
+                        <div class="board-tools">
+                            <span class="board-hint">اسحب القوائم والبطاقات لتغيير ترتيبها</span>
+                        </div>
+                    </div>
+                </section>
+
+                <div class="board-scroll">
+                    <div class="lists">
+                        @foreach (var list in CurrentWorkspace.Lists)
+                        {
+                            <section class="list"
+                                     @ondragover:preventDefault
+                                     @ondrop="() => DropOnList(list)">
+                                <header class="list-header" draggable="true"
+                                        @ondragstart="() => StartDragList(list)">
+                                    <div class="list-heading">
+                                        <span class="status-dot @list.Color"></span>
+                                        @if (EditingListId == list.Id)
+                                        {
+                                            <input class="rename-list-input" @bind="EditingListTitle" @bind:event="oninput"
+                                                   @onkeydown="e => HandleRenameKey(e, list)" @onblur="() => FinishRenameList(list)"
+                                                   autofocus />
+                                        }
+                                        else
+                                        {
+                                            <h2>@list.Title</h2>
+                                        }
+                                        <span class="count">@FilteredCards(list).Count</span>
+                                    </div>
+                                    <button class="list-menu" title="خيارات القائمة"
+                                            @onclick:stopPropagation="true"
+                                            @onclick="() => ToggleListMenu(list.Id)">•••</button>
+                                </header>
+
+                                @if (OpenListMenuId == list.Id)
+                                {
+                                    <div class="list-menu-panel">
+                                        <button @onclick="() => StartRenameList(list)">تغيير الاسم</button>
+                                        <button @onclick="() => MoveList(list, -1)" disabled="@(CurrentWorkspace.Lists.IndexOf(list) == 0)">تحريك إلى اليمين</button>
+                                        <button @onclick="() => MoveList(list, 1)" disabled="@(CurrentWorkspace.Lists.IndexOf(list) == CurrentWorkspace.Lists.Count - 1)">تحريك إلى اليسار</button>
+                                        <button class="menu-delete" @onclick="() => DeleteList(list)">حذف القائمة</button>
+                                    </div>
+                                }
+
+                                <div class="cards">
+                                    @foreach (var card in FilteredCards(list))
+                                    {
+                                        <article class="card" draggable="true"
+                                                 @ondragstart="() => StartDragCard(card, list)"
+                                                 @onclick="() => OpenCard(card)">
+                                            @if (!string.IsNullOrWhiteSpace(card.Cover))
+                                            {
+                                                <div class="card-cover @card.Cover"></div>
+                                            }
+                                            @if (card.Labels.Count > 0)
+                                            {
+                                                <div class="labels">
+                                                    @foreach (var label in card.Labels)
+                                                    {
+                                                        <span class="label @label.Color">@label.Text</span>
+                                                    }
+                                                </div>
+                                            }
+                                            <h3>@card.Title</h3>
+                                            @if (!string.IsNullOrWhiteSpace(card.Description))
+                                            {
+                                                <p class="card-description">@card.Description</p>
+                                            }
+                                            <div class="card-meta">
+                                                @if (card.DueDate is not null)
+                                                {
+                                                    <span class="due-date">
+                                                        <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg>
+                                                        @card.DueDate.Value.ToString("MMM dd")
+                                                    </span>
+                                                }
+                                                <div class="card-spacer"></div>
+                                                @if (card.ChecklistTotal > 0)
+                                                {
+                                                    <span class="meta-item">
+                                                        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 12l3 3 5-6"/></svg>
+                                                        @card.ChecklistDone/@card.ChecklistTotal
+                                                    </span>
+                                                }
+                                                @if (card.Comments > 0)
+                                                {
+                                                    <span class="meta-item">
+                                                        <svg viewBox="0 0 24 24"><path d="M21 15a4 4 0 01-4 4H8l-5 3V7a4 4 0 014-4h10a4 4 0 014 4z"/></svg>
+                                                        @card.Comments
+                                                    </span>
+                                                }
+                                                @if (!string.IsNullOrWhiteSpace(card.Assignee))
+                                                {
+                                                    <span class="mini-avatar @card.AssigneeColor">@card.Assignee</span>
+                                                }
+                                            </div>
+                                        </article>
+                                    }
+                                </div>
+
+                                @if (AddingCardTo == list.Id)
+                                {
+                                    <div class="new-card-box">
+                                        <textarea @bind="NewCardTitle" @bind:event="oninput" placeholder="أدخل عنوان المهمة..." autofocus></textarea>
+                                        <div>
+                                            <button class="confirm-add" @onclick="AddCard">إضافة</button>
+                                            <button class="cancel-add" @onclick="CancelAddCard">×</button>
+                                        </div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <button class="add-card" @onclick="() => StartAddCard(list.Id)"><span>+</span> إضافة بطاقة</button>
+                                }
+                            </section>
+                        }
+
+                        @if (AddingList)
+                        {
+                            <section class="list add-list-box">
+                                <input @bind="NewListTitle" @bind:event="oninput" @onkeydown="HandleNewListKey"
+                                       placeholder="اسم القائمة..." autofocus />
+                                <div>
+                                    <button class="confirm-add" @onclick="AddList">إضافة قائمة</button>
+                                    <button class="cancel-add" @onclick="CancelAddList">×</button>
+                                </div>
+                            </section>
+                        }
+                        else
+                        {
+                            <button class="add-list" @onclick="() => AddingList = true"><span>+</span> إضافة قائمة أخرى</button>
+                        }
+                    </div>
+                </div>
+            }
+        </main>
+    </div>
+}
+
+@if (SelectedCard is not null)
+{
+    <div class="modal-backdrop" @onclick="CloseCard">
+        <div class="card-modal" @onclick:stopPropagation="true">
+            <button class="modal-close" @onclick="CloseCard">×</button>
+            <div class="modal-label">@SelectedCardListTitle</div>
+            <input class="modal-title" @bind="SelectedCard.Title" />
+            <label>الوصف</label>
+            <textarea class="modal-description" @bind="SelectedCard.Description" placeholder="أضف وصفًا تفصيليًا للمهمة..."></textarea>
+            <div class="modal-grid">
+                <div>
+                    <label>المسؤول</label>
+                    <input @bind="SelectedCard.Assignee" placeholder="الاسم المختصر" />
+                </div>
+                <div>
+                    <label>موعد الاستحقاق</label>
+                    <input type="date" value="@(SelectedCard.DueDate?.ToString("yyyy-MM-dd"))" @onchange="OnDueDateChanged" />
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="delete-card" @onclick="DeleteSelectedCard">حذف البطاقة</button>
+                <button class="favorite-toggle" @onclick="ToggleCardFavorite">
+                    @(SelectedCard.IsFavorite ? "★ إزالة من المفضلة" : "☆ إضافة إلى المفضلة")
+                </button>
+                <button class="save-card" @onclick="SaveAndCloseCard">حفظ</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private BoardState State = new();
+    private bool IsReady;
+    private bool AddingWorkspace;
+    private bool AddingList;
+    private Guid? AddingCardTo;
+    private Guid? EditingListId;
+    private Guid? OpenListMenuId;
+    private Guid? DraggedCardId;
+    private Guid? DraggedListId;
+    private string? DraggedCardSourceListId;
+    private string NewWorkspaceName = "";
+    private string NewListTitle = "";
+    private string EditingListTitle = "";
+    private string OriginalListTitle = "";
+    private string NewCardTitle = "";
+    private string SearchText = "";
+    private string CurrentView = "board";
+    private BoardCard? SelectedCard;
+    private string SelectedCardListTitle = "";
+
+    private BoardWorkspace CurrentWorkspace =>
+        State.Workspaces.First(workspace => workspace.Id == State.ActiveWorkspaceId);
+
+    private List<(BoardWorkspace Workspace, BoardList List, BoardCard Card)> FavoriteCards =>
+        State.Workspaces
+            .SelectMany(workspace => workspace.Lists.SelectMany(list =>
+                list.Cards.Where(card => card.IsFavorite)
+                    .Select(card => (Workspace: workspace, List: list, Card: card))))
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Store.InitializeAsync();
+        State = Store.State;
+        IsReady = true;
+    }
+
+    private async Task PersistAsync() => await Store.SaveAsync();
+
+    private void SetView(string view)
+    {
+        CurrentView = view;
+        SearchText = "";
+    }
+
+    private async Task SelectWorkspace(BoardWorkspace workspace)
+    {
+        State.ActiveWorkspaceId = workspace.Id;
+        CurrentView = "board";
+        SearchText = "";
+        await PersistAsync();
+    }
+
+    private async Task StartAddWorkspace()
+    {
+        AddingWorkspace = true;
+        NewWorkspaceName = "";
+        await Task.CompletedTask;
+    }
+
+    private async Task HandleWorkspaceKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter") await AddWorkspace();
+        else if (args.Key == "Escape") CancelAddWorkspace();
+    }
+
+    private async Task AddWorkspace()
+    {
+        if (string.IsNullOrWhiteSpace(NewWorkspaceName)) return;
+        var workspace = new BoardWorkspace
+        {
+            Name = NewWorkspaceName.Trim(),
+            Lists = { new BoardList { Title = "المهام", Color = "blue" } }
+        };
+        State.Workspaces.Add(workspace);
+        State.ActiveWorkspaceId = workspace.Id;
+        CurrentView = "board";
+        AddingWorkspace = false;
+        NewWorkspaceName = "";
+        RecordActivity($"أنشأت مساحة العمل «{workspace.Name}»", workspace);
+        await PersistAsync();
+    }
+
+    private void CancelAddWorkspace()
+    {
+        AddingWorkspace = false;
+        NewWorkspaceName = "";
+    }
+
+    private async Task ToggleWorkspaceFavorite()
+    {
+        CurrentWorkspace.IsFavorite = !CurrentWorkspace.IsFavorite;
+        RecordActivity(CurrentWorkspace.IsFavorite ? "أضفت المساحة إلى المفضلة" : "أزلت المساحة من المفضلة", CurrentWorkspace);
+        await PersistAsync();
+    }
+
+    private List<BoardCard> FilteredCards(BoardList list)
+    {
+        if (string.IsNullOrWhiteSpace(SearchText)) return list.Cards;
+        return list.Cards.Where(card =>
+            card.Title.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ||
+            (card.Description?.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ?? false)).ToList();
+    }
+
+    private async Task OpenNewCard()
+    {
+        if (CurrentWorkspace.Lists.Count == 0)
+        {
+            AddingList = true;
+            return;
+        }
+        StartAddCard(CurrentWorkspace.Lists[0].Id);
+        await Task.CompletedTask;
+    }
+
+    private void StartAddCard(Guid listId)
+    {
+        AddingCardTo = listId;
+        NewCardTitle = "";
+    }
+
+    private void CancelAddCard()
+    {
+        AddingCardTo = null;
+        NewCardTitle = "";
+    }
+
+    private async Task AddCard()
+    {
+        if (AddingCardTo is null || string.IsNullOrWhiteSpace(NewCardTitle)) return;
+        var list = CurrentWorkspace.Lists.First(item => item.Id == AddingCardTo);
+        var card = new BoardCard { Title = NewCardTitle.Trim() };
+        list.Cards.Add(card);
+        RecordActivity($"أضفت البطاقة «{card.Title}» إلى «{list.Title}»", CurrentWorkspace);
+        CancelAddCard();
+        await PersistAsync();
+    }
+
+    private async Task AddList()
+    {
+        if (string.IsNullOrWhiteSpace(NewListTitle)) return;
+        var list = new BoardList { Title = NewListTitle.Trim(), Color = "purple" };
+        CurrentWorkspace.Lists.Add(list);
+        RecordActivity($"أضفت القائمة «{list.Title}»", CurrentWorkspace);
+        NewListTitle = "";
+        AddingList = false;
+        await PersistAsync();
+    }
+
+    private async Task HandleNewListKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter") await AddList();
+        else if (args.Key == "Escape") CancelAddList();
+    }
+
+    private void CancelAddList()
+    {
+        AddingList = false;
+        NewListTitle = "";
+    }
+
+    private void ToggleListMenu(Guid listId) =>
+        OpenListMenuId = OpenListMenuId == listId ? null : listId;
+
+    private void StartRenameList(BoardList list)
+    {
+        OriginalListTitle = list.Title;
+        EditingListTitle = list.Title;
+        EditingListId = list.Id;
+        OpenListMenuId = null;
+    }
+
+    private async Task HandleRenameKey(KeyboardEventArgs args, BoardList list)
+    {
+        if (args.Key == "Enter") await FinishRenameList(list);
+        else if (args.Key == "Escape")
+        {
+            EditingListId = null;
+            EditingListTitle = OriginalListTitle;
+        }
+    }
+
+    private async Task FinishRenameList(BoardList list)
+    {
+        if (EditingListId != list.Id) return;
+        var newTitle = EditingListTitle.Trim();
+        EditingListId = null;
+        if (string.IsNullOrWhiteSpace(newTitle) || newTitle == OriginalListTitle)
+        {
+            EditingListTitle = OriginalListTitle;
+            return;
+        }
+        list.Title = newTitle;
+        RecordActivity($"غيّرت اسم القائمة من «{OriginalListTitle}» إلى «{newTitle}»", CurrentWorkspace);
+        await PersistAsync();
+    }
+
+    private async Task MoveList(BoardList list, int offset)
+    {
+        var oldIndex = CurrentWorkspace.Lists.IndexOf(list);
+        var newIndex = oldIndex + offset;
+        if (newIndex < 0 || newIndex >= CurrentWorkspace.Lists.Count) return;
+        CurrentWorkspace.Lists.RemoveAt(oldIndex);
+        CurrentWorkspace.Lists.Insert(newIndex, list);
+        OpenListMenuId = null;
+        RecordActivity($"غيّرت موضع القائمة «{list.Title}»", CurrentWorkspace);
+        await PersistAsync();
+    }
+
+    private async Task DeleteList(BoardList list)
+    {
+        CurrentWorkspace.Lists.Remove(list);
+        OpenListMenuId = null;
+        RecordActivity($"حذفت القائمة «{list.Title}»", CurrentWorkspace);
+        await PersistAsync();
+    }
+
+    private void StartDragList(BoardList list)
+    {
+        DraggedListId = list.Id;
+        DraggedCardId = null;
+        DraggedCardSourceListId = null;
+    }
+
+    private void StartDragCard(BoardCard card, BoardList source)
+    {
+        DraggedCardId = card.Id;
+        DraggedCardSourceListId = source.Id.ToString();
+        DraggedListId = null;
+    }
+
+    private async Task DropOnList(BoardList target)
+    {
+        if (DraggedListId is Guid draggedListId)
+        {
+            var sourceIndex = CurrentWorkspace.Lists.FindIndex(list => list.Id == draggedListId);
+            var targetIndex = CurrentWorkspace.Lists.IndexOf(target);
+            if (sourceIndex >= 0 && sourceIndex != targetIndex)
+            {
+                var draggedList = CurrentWorkspace.Lists[sourceIndex];
+                CurrentWorkspace.Lists.RemoveAt(sourceIndex);
+                targetIndex = CurrentWorkspace.Lists.IndexOf(target);
+                CurrentWorkspace.Lists.Insert(targetIndex, draggedList);
+                RecordActivity($"غيّرت موضع القائمة «{draggedList.Title}»", CurrentWorkspace);
+                await PersistAsync();
+            }
+            DraggedListId = null;
+            return;
+        }
+
+        if (DraggedCardId is not Guid cardId || !Guid.TryParse(DraggedCardSourceListId, out var sourceListId))
+            return;
+
+        var sourceList = CurrentWorkspace.Lists.FirstOrDefault(list => list.Id == sourceListId);
+        var cardToMove = sourceList?.Cards.FirstOrDefault(card => card.Id == cardId);
+        if (sourceList is null || cardToMove is null || sourceList.Id == target.Id) return;
+        sourceList.Cards.Remove(cardToMove);
+        target.Cards.Add(cardToMove);
+        RecordActivity($"نقلت البطاقة «{cardToMove.Title}» إلى «{target.Title}»", CurrentWorkspace);
+        DraggedCardId = null;
+        DraggedCardSourceListId = null;
+        await PersistAsync();
+    }
+
+    private void OpenCard(BoardCard card)
+    {
+        SelectedCard = card;
+        SelectedCardListTitle = CurrentWorkspace.Lists.First(list => list.Cards.Contains(card)).Title;
+    }
+
+    private void OpenFavoriteCard(BoardWorkspace workspace, BoardCard card)
+    {
+        State.ActiveWorkspaceId = workspace.Id;
+        CurrentView = "board";
+        OpenCard(card);
+    }
+
+    private async Task CloseCard()
+    {
+        if (SelectedCard is null) return;
+        await SaveAndCloseCard();
+    }
+
+    private async Task SaveAndCloseCard()
+    {
+        if (SelectedCard is null) return;
+        RecordActivity($"حدّثت البطاقة «{SelectedCard.Title}»", CurrentWorkspace);
+        SelectedCard = null;
+        await PersistAsync();
+    }
+
+    private async Task DeleteSelectedCard()
+    {
+        if (SelectedCard is null) return;
+        var title = SelectedCard.Title;
+        foreach (var list in State.Workspaces.SelectMany(workspace => workspace.Lists))
+            list.Cards.Remove(SelectedCard);
+        RecordActivity($"حذفت البطاقة «{title}»", CurrentWorkspace);
+        SelectedCard = null;
+        await PersistAsync();
+    }
+
+    private async Task ToggleCardFavorite()
+    {
+        if (SelectedCard is null) return;
+        SelectedCard.IsFavorite = !SelectedCard.IsFavorite;
+        await PersistAsync();
+    }
+
+    private void OnDueDateChanged(ChangeEventArgs args)
+    {
+        if (SelectedCard is null) return;
+        SelectedCard.DueDate = DateTime.TryParse(args.Value?.ToString(), out var date) ? date : null;
+    }
+
+    private void RecordActivity(string description, BoardWorkspace workspace)
+    {
+        State.Activity.Add(new BoardActivity
+        {
+            Description = description,
+            WorkspaceName = workspace.Name,
+            CreatedAt = DateTime.UtcNow
+        });
+        if (State.Activity.Count > 100) State.Activity.RemoveAt(0);
+    }
+}
