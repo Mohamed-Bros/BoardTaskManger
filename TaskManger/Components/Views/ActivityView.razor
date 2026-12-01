@@ -1,0 +1,29 @@
+@using TaskManger.Models
+
+<section class="content-view">
+    <h1>النشاط الأخير</h1>
+    <p class="view-subtitle">آخر التغييرات التي أجريتها على مساحات العمل.</p>
+    @if (Activities.Count == 0)
+    {
+        <div class="empty-state">سيظهر نشاطك هنا بعد إجراء تغييرات على اللوحة.</div>
+    }
+    else
+    {
+        <div class="activity-list">
+            @foreach (var activity in Activities.OrderByDescending(item => item.CreatedAt))
+            {
+                <article class="activity-item" @key="activity.Id">
+                    <span class="activity-dot"></span>
+                    <div>
+                        <p>@activity.Description</p>
+                        <span>@activity.WorkspaceName · @activity.CreatedAt.ToLocalTime().ToString("yyyy/MM/dd  HH:mm")</span>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public List<BoardActivity> Activities { get; set; } = new();
+}

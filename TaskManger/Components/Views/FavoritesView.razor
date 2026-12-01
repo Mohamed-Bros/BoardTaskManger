@@ -1,0 +1,48 @@
+@using TaskManger.Models
+
+<section class="content-view">
+    <h1>المفضلة</h1>
+    <p class="view-subtitle">مساحات العمل والبطاقات التي أضفتها إلى المفضلة.</p>
+
+    <h2 class="section-heading">مساحات العمل</h2>
+    <div class="favorite-grid">
+        @foreach (var workspace in State.Workspaces.Where(item => item.IsFavorite))
+        {
+            <button class="favorite-workspace" @onclick="() => OnSelectWorkspace.InvokeAsync(workspace)">
+                <span class="workspace-dot purple"></span>
+                <strong>@workspace.Name</strong>
+                <span>@workspace.Lists.Count قائمة</span>
+            </button>
+        }
+    </div>
+
+    <h2 class="section-heading">البطاقات</h2>
+    <div class="favorite-grid">
+        @foreach (var entry in FavoriteCards)
+        {
+            <button class="favorite-workspace favorite-card" @onclick="() => OnOpenCard.InvokeAsync(entry.Card)">
+                <span class="label purple">@entry.Workspace.Name</span>
+                <strong>@entry.Card.Title</strong>
+                <span>@entry.List.Title</span>
+            </button>
+        }
+    </div>
+
+    @if (!State.Workspaces.Any(item => item.IsFavorite) && FavoriteCards.Count == 0)
+    {
+        <div class="empty-state">أضف مساحة أو بطاقة إلى المفضلة لتظهر هنا.</div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public BoardState State { get; set; } = default!;
+    [Parameter] public EventCallback<BoardWorkspace> OnSelectWorkspace { get; set; }
+    [Parameter] public EventCallback<BoardCard> OnOpenCard { get; set; }
+
+    private List<(BoardWorkspace Workspace, BoardList List, BoardCard Card)> FavoriteCards =>
+        State.Workspaces
+            .SelectMany(workspace => workspace.Lists.SelectMany(list =>
+                list.Cards.Where(card => card.IsFavorite)
+                    .Select(card => (Workspace: workspace, List: list, Card: card))))
+            .ToList();
+}

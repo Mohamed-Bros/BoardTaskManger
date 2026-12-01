@@ -1,0 +1,147 @@
+@using TaskManger.Models
+
+<section class="list"
+         @ondragover:preventDefault
+         @ondrop="DropOnList">
+    <header class="list-header" draggable="@(!IsEditingTitle)"
+            @ondragstart="StartDragList">
+        <div class="list-heading">
+            <span class="status-dot @List.Color"></span>
+            @if (IsEditingTitle)
+            {
+                <input class="rename-list-input" @bind="EditingTitle" @bind:event="oninput"
+                       @onkeydown="HandleRenameKey" @onblur="CommitRename" autofocus />
+            }
+            else
+            {
+                <h2>@List.Title</h2>
+            }
+            <span class="count">@FilteredCards.Count</span>
+        </div>
+        <button class="list-menu" title="خيارات القائمة"
+                @onclick:stopPropagation="true"
+                @onclick="ToggleMenu">•••</button>
+    </header>
+
+    @if (IsMenuOpen)
+    {
+        <div class="list-menu-panel">
+            <button @onclick="StartRename">تغيير الاسم</button>
+            <button @onclick="() => OnMove.InvokeAsync((List, -1))" disabled="@(Index == 0)">تحريك إلى اليمين</button>
+            <button @onclick="() => OnMove.InvokeAsync((List, 1))" disabled="@(Index == ListCount - 1)">تحريك إلى اليسار</button>
+            <button class="menu-delete" @onclick="() => OnDelete.InvokeAsync(List)">حذف القائمة</button>
+        </div>
+    }
+
+    <div class="cards">
+        @foreach (var card in FilteredCards)
+        {
+            <TaskCard @key="card.Id" Card="card"
+                      OnOpen="OnOpenCard"
+                      OnDragStart="card => StartDragCard(card)" />
+        }
+    </div>
+
+    @if (IsAddingCard)
+    {
+        <div class="new-card-box">
+            <textarea @bind="NewCardTitle" @bind:event="oninput" @onkeydown="HandleNewCardKey"
+                      placeholder="أدخل عنوان المهمة..." autofocus></textarea>
+            <div>
+                <button class="confirm-add" @onclick="AddCard">إضافة</button>
+                <button class="cancel-add" @onclick="CancelAddCard">×</button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <button class="add-card" @onclick="StartAddCard"><span>+</span> إضافة بطاقة</button>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public BoardList List { get; set; } = default!;
+    [Parameter] public int Index { get; set; }
+    [Parameter] public int ListCount { get; set; }
+    [Parameter] public string SearchText { get; set; } = "";
+    [Parameter] public bool IsAddingCard { get; set; }
+    [Parameter] public EventCallback<BoardCard> OnOpenCard { get; set; }
+    [Parameter] public EventCallback<(BoardList List, BoardCard Card)> OnDragCard { get; set; }
+    [Parameter] public EventCallback<BoardList> OnDragList { get; set; }
+    [Parameter] public EventCallback<BoardList> OnDropList { get; set; }
+    [Parameter] public EventCallback<(BoardList List, string Title)> OnAddCard { get; set; }
+    [Parameter] public EventCallback<(BoardList List, string NewTitle)> OnRename { get; set; }
+    [Parameter] public EventCallback<(BoardList List, int Offset)> OnMove { get; set; }
+    [Parameter] public EventCallback<BoardList> OnDelete { get; set; }
+    [Parameter] public EventCallback OnStartAddCard { get; set; }
+    [Parameter] public EventCallback OnCancelAddCard { get; set; }
+
+    private bool IsMenuOpen;
+    private bool IsEditingTitle;
+    private string EditingTitle = "";
+    private string NewCardTitle = "";
+
+    private List<BoardCard> FilteredCards
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(SearchText)) return List.Cards;
+            return List.Cards.Where(card =>
+                card.Title.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ||
+                (card.Description?.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ?? false)).ToList();
+        }
+    }
+
+    private Task StartDragList() => OnDragList.InvokeAsync(List);
+    private Task StartDragCard(BoardCard card) => OnDragCard.InvokeAsync((List, card));
+    private Task DropOnList() => OnDropList.InvokeAsync(List);
+
+    private void ToggleMenu() => IsMenuOpen = !IsMenuOpen;
+
+    private void StartRename()
+    {
+        EditingTitle = List.Title;
+        IsEditingTitle = true;
+        IsMenuOpen = false;
+    }
+
+    private async Task CommitRename()
+    {
+        if (!IsEditingTitle) return;
+        IsEditingTitle = false;
+        var newTitle = EditingTitle.Trim();
+        if (string.IsNullOrWhiteSpace(newTitle) || newTitle == List.Title) return;
+        await OnRename.InvokeAsync((List, newTitle));
+    }
+
+    private async Task HandleRenameKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter") await CommitRename();
+        else if (args.Key == "Escape")
+        {
+            IsEditingTitle = false;
+            EditingTitle = List.Title;
+        }
+    }
+
+    private Task StartAddCard() => OnStartAddCard.InvokeAsync();
+
+    private async Task AddCard()
+    {
+        if (string.IsNullOrWhiteSpace(NewCardTitle)) return;
+        await OnAddCard.InvokeAsync((List, NewCardTitle.Trim()));
+        NewCardTitle = "";
+    }
+
+    private async Task CancelAddCard()
+    {
+        NewCardTitle = "";
+        await OnCancelAddCard.InvokeAsync();
+    }
+
+    private async Task HandleNewCardKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter" && !args.ShiftKey) await AddCard();
+        else if (args.Key == "Escape") await CancelAddCard();
+    }
+}

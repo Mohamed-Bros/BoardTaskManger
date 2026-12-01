@@ -1,0 +1,62 @@
+@using TaskManger.Models
+
+<article class="card" draggable="true"
+         @ondragstart="() => OnDragStart.InvokeAsync(Card)"
+         @onclick="() => OnOpen.InvokeAsync(Card)">
+    @if (!string.IsNullOrWhiteSpace(Card.CoverImage))
+    {
+        <img class="card-cover card-cover-image" src="@Card.CoverImage" alt="" />
+    }
+    else if (!string.IsNullOrWhiteSpace(Card.Cover))
+    {
+        <div class="card-cover @Card.Cover"></div>
+    }
+    @if (Card.Labels.Count > 0)
+    {
+        <div class="labels">
+            @foreach (var label in Card.Labels)
+            {
+                <span class="label @label.Color">@label.Text</span>
+            }
+        </div>
+    }
+    <h3>@Card.Title</h3>
+    @if (!string.IsNullOrWhiteSpace(Card.Description))
+    {
+        <p class="card-description">@Card.Description</p>
+    }
+    <div class="card-meta">
+        @if (Card.DueDate is not null)
+        {
+            <span class="due-date">
+                <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg>
+                @Card.DueDate.Value.ToString("MMM dd")
+            </span>
+        }
+        <div class="card-spacer"></div>
+        @if (Card.ChecklistTotal > 0)
+        {
+            <span class="meta-item">
+                <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 12l3 3 5-6"/></svg>
+                @Card.ChecklistDone/@Card.ChecklistTotal
+            </span>
+        }
+        @if (Card.Comments > 0)
+        {
+            <span class="meta-item">
+                <svg viewBox="0 0 24 24"><path d="M21 15a4 4 0 01-4 4H8l-5 3V7a4 4 0 014-4h10a4 4 0 014 4z"/></svg>
+                @Card.Comments
+            </span>
+        }
+        @if (!string.IsNullOrWhiteSpace(Card.Assignee))
+        {
+            <span class="mini-avatar @Card.AssigneeColor">@Card.Assignee</span>
+        }
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public BoardCard Card { get; set; } = default!;
+    [Parameter] public EventCallback<BoardCard> OnOpen { get; set; }
+    [Parameter] public EventCallback<BoardCard> OnDragStart { get; set; }
+}

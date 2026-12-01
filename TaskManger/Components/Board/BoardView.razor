@@ -1,0 +1,149 @@
+@using TaskManger.Models
+
+<section class="board-header">
+    <div class="board-title-row">
+        <div class="board-title">
+            <h1>@Workspace.Name</h1>
+            <button class="star @(Workspace.IsFavorite ? "filled" : "")"
+                    @onclick="OnToggleFavorite"
+                    title="@(Workspace.IsFavorite ? "إزالة من المفضلة" : "إضافة إلى المفضلة")">
+                @(Workspace.IsFavorite ? "★" : "☆")
+            </button>
+        </div>
+        <div class="board-tools">
+            <span class="board-hint">اسحب القوائم والبطاقات لتغيير ترتيبها</span>
+            <button class="add-task" @onclick="StartAddFirstCard"><span>+</span> إضافة مهمة</button>
+        </div>
+    </div>
+</section>
+
+<div class="board-scroll">
+    <div class="lists">
+        @for (var index = 0; index < Workspace.Lists.Count; index++)
+        {
+            var list = Workspace.Lists[index];
+            <TaskList @key="list.Id" List="list" Index="index" ListCount="Workspace.Lists.Count"
+                      SearchText="@SearchText" IsAddingCard="AddingCardTo == list.Id"
+                      OnOpenCard="OnOpenCard"
+                      OnDragCard="StartDragCard"
+                      OnDragList="StartDragList"
+                      OnDropList="DropOnList"
+                      OnAddCard="AddCard"
+                      OnRename="OnRename"
+                      OnMove="OnMove"
+                      OnDelete="OnDelete"
+                      OnStartAddCard="() => StartAddCard(list.Id)"
+                      OnCancelAddCard="CancelAddCard" />
+        }
+
+        @if (AddingList)
+        {
+            <section class="list add-list-box">
+                <input @bind="NewListTitle" @bind:event="oninput" @onkeydown="HandleNewListKey"
+                       placeholder="اسم القائمة..." autofocus />
+                <div>
+                    <button class="confirm-add" @onclick="AddList">إضافة قائمة</button>
+                    <button class="cancel-add" @onclick="CancelAddList">×</button>
+                </div>
+            </section>
+        }
+        else
+        {
+            <button class="add-list" @onclick="StartAddList"><span>+</span> إضافة قائمة أخرى</button>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public BoardWorkspace Workspace { get; set; } = default!;
+    [Parameter] public string SearchText { get; set; } = "";
+    [Parameter] public EventCallback OnToggleFavorite { get; set; }
+    [Parameter] public EventCallback<BoardCard> OnOpenCard { get; set; }
+    [Parameter] public EventCallback<(BoardList List, string Title)> OnAddCard { get; set; }
+    [Parameter] public EventCallback<(BoardList List, string NewTitle)> OnRename { get; set; }
+    [Parameter] public EventCallback<(BoardList List, int Offset)> OnMove { get; set; }
+    [Parameter] public EventCallback<BoardList> OnDelete { get; set; }
+    [Parameter] public EventCallback<string> OnAddList { get; set; }
+    [Parameter] public EventCallback<string> OnRecordActivity { get; set; }
+
+    private Guid? AddingCardTo;
+    private BoardList? DraggedList;
+    private BoardList? DraggedFrom;
+    private BoardCard? DraggedCard;
+    private bool AddingList;
+    private string NewListTitle = "";
+
+    private void StartDragList(BoardList list)
+    {
+        DraggedList = list;
+        DraggedFrom = null;
+        DraggedCard = null;
+    }
+
+    private void StartDragCard((BoardList List, BoardCard Card) drag)
+    {
+        DraggedFrom = drag.List;
+        DraggedCard = drag.Card;
+        DraggedList = null;
+    }
+
+    private async Task DropOnList(BoardList target)
+    {
+        if (DraggedList is not null)
+        {
+            var sourceIndex = Workspace.Lists.IndexOf(DraggedList);
+            if (sourceIndex >= 0 && sourceIndex != Workspace.Lists.IndexOf(target))
+            {
+                var movingList = DraggedList;
+                Workspace.Lists.RemoveAt(sourceIndex);
+                var targetIndex = Workspace.Lists.IndexOf(target);
+                Workspace.Lists.Insert(targetIndex, movingList);
+                await OnRecordActivity.InvokeAsync($"غيّرت موضع القائمة «{movingList.Title}»");
+            }
+            DraggedList = null;
+            return;
+        }
+
+        if (DraggedFrom is null || DraggedCard is null || DraggedFrom.Id == target.Id) return;
+        DraggedFrom.Cards.Remove(DraggedCard);
+        target.Cards.Add(DraggedCard);
+        await OnRecordActivity.InvokeAsync($"نقلت البطاقة «{DraggedCard.Title}» إلى «{target.Title}»");
+        DraggedFrom = null;
+        DraggedCard = null;
+    }
+
+    private void StartAddCard(Guid listId) => AddingCardTo = listId;
+    private void CancelAddCard() => AddingCardTo = null;
+
+    private async Task AddCard((BoardList List, string Title) request)
+    {
+        await OnAddCard.InvokeAsync(request);
+        AddingCardTo = null;
+    }
+
+    private void StartAddFirstCard()
+    {
+        if (Workspace.Lists.Count > 0) StartAddCard(Workspace.Lists[0].Id);
+        else StartAddList();
+    }
+
+    private void StartAddList() => AddingList = true;
+    private void CancelAddList()
+    {
+        AddingList = false;
+        NewListTitle = "";
+    }
+
+    private async Task AddList()
+    {
+        if (string.IsNullOrWhiteSpace(NewListTitle)) return;
+        await OnAddList.InvokeAsync(NewListTitle.Trim());
+        CancelAddList();
+    }
+
+    private async Task HandleNewListKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter") await AddList();
+        else if (args.Key == "Escape") CancelAddList();
+    }
+}

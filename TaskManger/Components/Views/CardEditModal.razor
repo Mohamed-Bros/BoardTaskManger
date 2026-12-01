@@ -1,0 +1,248 @@
+@using TaskManger.Models
+
+<div class="modal-backdrop" @onclick="OnClose">
+    <div class="card-modal" @onclick:stopPropagation="true">
+        <button class="modal-close" aria-label="إغلاق" @onclick="OnClose">×</button>
+        <div class="card-modal-scroll">
+            <div class="modal-label">@ListTitle</div>
+            <input class="modal-title" @bind="Card.Title" />
+            <label>الوصف</label>
+            <textarea class="modal-description" @bind="Card.Description" placeholder="أضف وصفًا تفصيليًا للمهمة..."></textarea>
+
+            <div class="modal-grid">
+                <div>
+                    <label>المسؤول</label>
+                    <input @bind="Card.Assignee" placeholder="الاسم المختصر" />
+                </div>
+                <div>
+                    <label>موعد الاستحقاق</label>
+                    <input type="date" value="@(Card.DueDate?.ToString("yyyy-MM-dd"))" @onchange="OnDueDateChanged" />
+                </div>
+            </div>
+
+            <section class="card-editor-section">
+                <h3>الغلاف</h3>
+                @if (!string.IsNullOrWhiteSpace(Card.CoverImage))
+                {
+                    <img class="cover-preview" src="@Card.CoverImage" alt="معاينة غلاف البطاقة" />
+                }
+                else if (!string.IsNullOrWhiteSpace(Card.Cover))
+                {
+                    <div class="cover-preview card-cover @Card.Cover"></div>
+                }
+                <div class="cover-options">
+                    @foreach (var cover in CoverOptions)
+                    {
+                        <button type="button"
+                                class="cover-swatch card-cover @cover.Class @(Card.Cover == cover.Class && string.IsNullOrWhiteSpace(Card.CoverImage) ? "selected" : "")"
+                                aria-label="@cover.Name"
+                                title="@cover.Name"
+                                @onclick="() => SetCover(cover.Class)"></button>
+                    }
+                    <label class="cover-upload">
+                        اختيار صورة
+                        <InputFile accept="image/png,image/jpeg,image/webp,image/gif" OnChange="OnCoverImageChanged" />
+                    </label>
+                    <button type="button" class="editor-secondary-button" @onclick="ClearCover">إزالة الغلاف</button>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(CoverError))
+                {
+                    <p class="editor-error" role="alert">@CoverError</p>
+                }
+            </section>
+
+            <section class="card-editor-section">
+                <h3>التصنيفات</h3>
+                <div class="editable-labels">
+                    @foreach (var label in Card.Labels)
+                    {
+                        <span class="editable-label label @label.Color" @key="label">
+                            @label.Text
+                            <button type="button" aria-label="حذف التصنيف @label.Text" @onclick="() => RemoveLabel(label)">×</button>
+                        </span>
+                    }
+                </div>
+                <div class="editor-inline-form">
+                    <input @bind="NewLabelText" maxlength="30" placeholder="اسم التصنيف" aria-label="اسم التصنيف" />
+                    <select @bind="NewLabelColor" aria-label="لون التصنيف">
+                        <option value="purple">بنفسجي</option>
+                        <option value="red">أحمر</option>
+                        <option value="yellow">أصفر</option>
+                        <option value="green">أخضر</option>
+                        <option value="blue">أزرق</option>
+                        <option value="orange">برتقالي</option>
+                    </select>
+                    <button type="button" class="editor-add-button" @onclick="AddLabel">إضافة</button>
+                </div>
+            </section>
+
+            <section class="card-editor-section">
+                <h3>قائمة التحقق <span class="editor-count">@Card.ChecklistDone / @Card.ChecklistTotal</span></h3>
+                @if (Card.ChecklistTotal > 0)
+                {
+                    <div class="checklist-progress" role="progressbar"
+                         aria-valuenow="@Card.ChecklistDone" aria-valuemin="0" aria-valuemax="@Card.ChecklistTotal">
+                        <span style="width: @(ChecklistProgress)%"></span>
+                    </div>
+                }
+                @if (Card.ChecklistItems.Count == 0 && Card.ChecklistTotal > 0)
+                {
+                    <p class="editor-note">تتضمن البطاقة عناصر سابقة محفوظة كإجمالي فقط. أضف عناصر جديدة لإدارتها هنا.</p>
+                }
+                <div class="checklist-items">
+                    @foreach (var item in Card.ChecklistItems)
+                    {
+                        <div class="checklist-row" @key="item.Id">
+                            <input type="checkbox" checked="@item.IsCompleted" aria-label="إكمال @item.Text"
+                                   @onchange="args => SetChecklistItemCompleted(item, args)" />
+                            <input class="checklist-text" @bind="item.Text" aria-label="نص عنصر التحقق" />
+                            <button type="button" aria-label="حذف عنصر التحقق" @onclick="() => RemoveChecklistItem(item)">×</button>
+                        </div>
+                    }
+                </div>
+                <div class="editor-inline-form">
+                    <input @bind="NewChecklistItemText" maxlength="120" placeholder="عنصر جديد..." aria-label="عنصر تحقق جديد" />
+                    <button type="button" class="editor-add-button" @onclick="AddChecklistItem">إضافة</button>
+                </div>
+            </section>
+
+            <section class="card-editor-section">
+                <h3>التعليقات <span class="editor-count">@Card.Comments</span></h3>
+                @if (Card.Comments > Card.CommentItems.Count)
+                {
+                    <p class="editor-note">هناك @(Card.Comments - Card.CommentItems.Count) تعليقات سابقة محفوظة كعدد فقط؛ نصوصها غير متوفرة.</p>
+                }
+                <div class="comment-list">
+                    @foreach (var comment in Card.CommentItems.OrderByDescending(item => item.CreatedAt))
+                    {
+                        <article class="comment-item" @key="comment.Id">
+                            <p>@comment.Text</p>
+                            <time>@comment.CreatedAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</time>
+                        </article>
+                    }
+                </div>
+                <textarea class="comment-input" @bind="NewComment" maxlength="1000" placeholder="اكتب تعليقًا..." aria-label="تعليق جديد"></textarea>
+                <button type="button" class="editor-add-button" @onclick="AddComment">إضافة تعليق</button>
+            </section>
+        </div>
+
+        <div class="modal-actions">
+            <button class="delete-card" @onclick="OnDelete">حذف البطاقة</button>
+            <button class="favorite-toggle" @onclick="OnToggleFavorite">
+                @(Card.IsFavorite ? "★ إزالة من المفضلة" : "☆ إضافة إلى المفضلة")
+            </button>
+            <button class="save-card" @onclick="OnSave">حفظ</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    private const long MaxCoverImageBytes = 2 * 1024 * 1024;
+    private static readonly (string Name, string Class)[] CoverOptions =
+    {
+        ("بنفسجي", "cover-purple"),
+        ("أزرق", "cover-blue"),
+        ("برتقالي", "cover-orange"),
+        ("أخضر", "cover-green"),
+        ("وردي", "cover-pink")
+    };
+
+    private string NewLabelText = "";
+    private string NewLabelColor = "purple";
+    private string NewChecklistItemText = "";
+    private string NewComment = "";
+    private string? CoverError;
+
+    [Parameter, EditorRequired] public BoardCard Card { get; set; } = default!;
+    [Parameter] public string ListTitle { get; set; } = "";
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public EventCallback OnDelete { get; set; }
+    [Parameter] public EventCallback OnToggleFavorite { get; set; }
+    [Parameter] public EventCallback<ChangeEventArgs> OnDueDateChanged { get; set; }
+
+    private double ChecklistProgress => Card.ChecklistTotal <= 0
+        ? 0
+        : Math.Clamp((double)Card.ChecklistDone / Card.ChecklistTotal * 100, 0, 100);
+
+    private void SetCover(string cover)
+    {
+        Card.Cover = cover;
+        Card.CoverImage = null;
+        CoverError = null;
+    }
+
+    private void ClearCover()
+    {
+        Card.Cover = null;
+        Card.CoverImage = null;
+        CoverError = null;
+    }
+
+    private async Task OnCoverImageChanged(InputFileChangeEventArgs args)
+    {
+        var file = args.File;
+        var supportedTypes = new[] { "image/png", "image/jpeg", "image/webp", "image/gif" };
+        if (!supportedTypes.Contains(file.ContentType, StringComparer.OrdinalIgnoreCase))
+        {
+            CoverError = "اختر صورة بصيغة PNG أو JPEG أو WebP أو GIF.";
+            return;
+        }
+
+        if (file.Size > MaxCoverImageBytes)
+        {
+            CoverError = "يجب ألا يتجاوز حجم الصورة 2 ميغابايت.";
+            return;
+        }
+
+        await using var stream = file.OpenReadStream(MaxCoverImageBytes);
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer);
+        Card.CoverImage = $"data:{file.ContentType};base64,{Convert.ToBase64String(buffer.ToArray())}";
+        Card.Cover = null;
+        CoverError = null;
+    }
+
+    private void AddLabel()
+    {
+        var text = NewLabelText.Trim();
+        if (text.Length == 0) return;
+        Card.Labels.Add(new CardLabel(text, NewLabelColor));
+        NewLabelText = "";
+    }
+
+    private void RemoveLabel(CardLabel label) => Card.Labels.Remove(label);
+
+    private void AddChecklistItem()
+    {
+        var text = NewChecklistItemText.Trim();
+        if (text.Length == 0) return;
+        Card.ChecklistItems.Add(new CardChecklistItem { Text = text });
+        Card.ChecklistTotal++;
+        NewChecklistItemText = "";
+    }
+
+    private void SetChecklistItemCompleted(CardChecklistItem item, ChangeEventArgs args)
+    {
+        var isCompleted = args.Value is bool value && value;
+        if (item.IsCompleted == isCompleted) return;
+        item.IsCompleted = isCompleted;
+        Card.ChecklistDone = Math.Max(0, Card.ChecklistDone + (isCompleted ? 1 : -1));
+    }
+
+    private void RemoveChecklistItem(CardChecklistItem item)
+    {
+        if (!Card.ChecklistItems.Remove(item)) return;
+        Card.ChecklistTotal = Math.Max(0, Card.ChecklistTotal - 1);
+        if (item.IsCompleted) Card.ChecklistDone = Math.Max(0, Card.ChecklistDone - 1);
+    }
+
+    private void AddComment()
+    {
+        var text = NewComment.Trim();
+        if (text.Length == 0) return;
+        Card.CommentItems.Add(new CardComment { Text = text });
+        Card.Comments++;
+        NewComment = "";
+    }
+}

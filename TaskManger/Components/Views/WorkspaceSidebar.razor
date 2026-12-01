@@ -1,0 +1,97 @@
+@using TaskManger.Models
+
+<aside class="sidebar">
+    <div class="brand">
+        <div class="brand-mark"><span></span><span></span></div>
+        <span>TaskFlow</span>
+    </div>
+
+    <nav class="main-nav">
+        <button class="nav-item @(CurrentView == "board" ? "active" : "")"
+                @onclick='() => OnViewSelected.InvokeAsync("board")'>
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            <span>لوحاتي</span>
+        </button>
+        <button class="nav-item @(CurrentView == "activity" ? "active" : "")"
+                @onclick='() => OnViewSelected.InvokeAsync("activity")'>
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <span>النشاط الأخير</span>
+        </button>
+        <button class="nav-item @(CurrentView == "favorites" ? "active" : "")"
+                @onclick='() => OnViewSelected.InvokeAsync("favorites")'>
+            <svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>
+            <span>المفضلة</span>
+        </button>
+    </nav>
+
+    <div class="nav-section">
+        <div class="nav-section-title">
+            <span>مساحاتي</span>
+            <button title="إضافة مساحة عمل" @onclick="StartAddingWorkspace">+</button>
+        </div>
+        @foreach (var workspace in State.Workspaces)
+        {
+            <button class="workspace-row @(workspace.Id == State.ActiveWorkspaceId ? "selected" : "")"
+                    aria-current="@(workspace.Id == State.ActiveWorkspaceId ? "page" : null)"
+                    @onclick="() => OnWorkspaceSelected.InvokeAsync(workspace)">
+                <span class="workspace-dot @(workspace.Id == State.ActiveWorkspaceId ? "purple" : "blue")"></span>
+                <span>@workspace.Name</span>
+            </button>
+        }
+        @if (IsAddingWorkspace)
+        {
+            <div class="workspace-create">
+                <input @bind="NewWorkspaceName" @bind:event="oninput" @onkeydown="HandleWorkspaceKey"
+                       placeholder="اسم المساحة..." autofocus />
+                <div>
+                    <button class="confirm-add" @onclick="CreateWorkspace">إنشاء</button>
+                    <button class="cancel-add" @onclick="CancelAddingWorkspace">×</button>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="sidebar-user">
+        <div class="avatar">س</div>
+        <div class="user-copy">
+            <strong>سارة أحمد</strong>
+            <span>مساحة العمل</span>
+        </div>
+    </div>
+</aside>
+
+@code {
+    [Parameter, EditorRequired] public BoardState State { get; set; } = default!;
+    [Parameter] public string CurrentView { get; set; } = "board";
+    [Parameter] public EventCallback<string> OnViewSelected { get; set; }
+    [Parameter] public EventCallback<BoardWorkspace> OnWorkspaceSelected { get; set; }
+    [Parameter] public EventCallback<string> OnWorkspaceCreated { get; set; }
+
+    private bool IsAddingWorkspace;
+    private string NewWorkspaceName = "";
+
+    private void StartAddingWorkspace()
+    {
+        IsAddingWorkspace = true;
+        NewWorkspaceName = "";
+    }
+
+    private async Task CreateWorkspace()
+    {
+        if (string.IsNullOrWhiteSpace(NewWorkspaceName)) return;
+        await OnWorkspaceCreated.InvokeAsync(NewWorkspaceName.Trim());
+        CancelAddingWorkspace();
+    }
+
+    private void CancelAddingWorkspace()
+    {
+        IsAddingWorkspace = false;
+        NewWorkspaceName = "";
+    }
+
+    private async Task HandleWorkspaceKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter") await CreateWorkspace();
+        else if (args.Key == "Escape") CancelAddingWorkspace();
+    }
+}

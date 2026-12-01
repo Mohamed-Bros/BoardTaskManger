@@ -27,6 +27,18 @@ build_property.EnableCodeStyleSeverity =
 build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xBcHAucmF6b3I=
 build_metadata.AdditionalFiles.CssScope = 
 
+[F:/MyProject/TaskManger/Components/Board/BoardView.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xCb2FyZFxCb2FyZFZpZXcucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = 
+
+[F:/MyProject/TaskManger/Components/Board/TaskCard.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xCb2FyZFxUYXNrQ2FyZC5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 
+
+[F:/MyProject/TaskManger/Components/Board/TaskList.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xCb2FyZFxUYXNrTGlzdC5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 
+
 [F:/MyProject/TaskManger/Components/Pages/Counter.razor]
 build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xQYWdlc1xDb3VudGVyLnJhem9y
 build_metadata.AdditionalFiles.CssScope = 
@@ -49,6 +61,22 @@ build_metadata.AdditionalFiles.CssScope =
 
 [F:/MyProject/TaskManger/Components/Routes.razor]
 build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xSb3V0ZXMucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = 
+
+[F:/MyProject/TaskManger/Components/Views/ActivityView.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xWaWV3c1xBY3Rpdml0eVZpZXcucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = 
+
+[F:/MyProject/TaskManger/Components/Views/CardEditModal.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xWaWV3c1xDYXJkRWRpdE1vZGFsLnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[F:/MyProject/TaskManger/Components/Views/FavoritesView.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xWaWV3c1xGYXZvcml0ZXNWaWV3LnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[F:/MyProject/TaskManger/Components/Views/WorkspaceSidebar.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xWaWV3c1xXb3Jrc3BhY2VTaWRlYmFyLnJhem9y
 build_metadata.AdditionalFiles.CssScope = 
 
 [F:/MyProject/TaskManger/Components/_Imports.razor]
