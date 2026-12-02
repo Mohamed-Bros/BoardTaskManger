@@ -1,0 +1,50 @@
+@page "/login"
+@model TaskManger.Pages.Account.LoginModel
+@{
+    ViewData["Title"] = "تسجيل الدخول";
+}
+
+<main class="auth-page">
+    <section class="auth-card">
+        <a class="auth-brand" href="/">
+            <span class="brand-mark"><span></span><span></span></span>
+            TaskFlow
+        </a>
+        <h1>مرحباً بك</h1>
+        <p class="auth-intro">سجّل الدخول لمتابعة مشاريعك ومساحات عملك.</p>
+
+        <div asp-validation-summary="ModelOnly" class="auth-error" role="alert"></div>
+        <form method="post" asp-page-handler="SignIn">
+            <input type="hidden" asp-for="ReturnUrl" />
+            <label>
+                البريد الإلكتروني
+                <input asp-for="Email" type="email" autocomplete="email" required maxlength="254" />
+            </label>
+            <label>
+                كلمة المرور
+                <input asp-for="Password" type="password" autocomplete="current-password" required maxlength="128" />
+            </label>
+            <button class="auth-submit" type="submit">تسجيل الدخول</button>
+        </form>
+
+        <details class="signup-details" open="@Model.ShowRegistration">
+            <summary>ليس لديك حساب؟ أنشئ حساباً جديداً</summary>
+            <form method="post" asp-page-handler="Register">
+                <input type="hidden" asp-for="ReturnUrl" />
+                <label>
+                    الاسم
+                    <input asp-for="DisplayName" autocomplete="name" required minlength="2" maxlength="80" />
+                </label>
+                <label>
+                    البريد الإلكتروني
+                    <input asp-for="Email" type="email" autocomplete="email" required maxlength="254" />
+                </label>
+                <label>
+                    كلمة المرور <span class="field-hint">(8 أحرف على الأقل)</span>
+                    <input asp-for="Password" type="password" autocomplete="new-password" required minlength="8" maxlength="128" />
+                </label>
+                <button class="auth-submit" type="submit">إنشاء الحساب</button>
+            </form>
+        </details>
+    </section>
+</main>

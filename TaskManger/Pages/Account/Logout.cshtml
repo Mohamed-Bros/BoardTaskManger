@@ -1,0 +1,20 @@
+@page "/auth/logout"
+@model TaskManger.Pages.Account.LogoutModel
+@{
+    ViewData["Title"] = "تسجيل الخروج";
+}
+
+<main class="auth-page">
+    <section class="auth-card">
+        <a class="auth-brand" href="/">
+            <span class="brand-mark"><span></span><span></span></span>
+            TaskFlow
+        </a>
+        <h1>تسجيل الخروج</h1>
+        <p class="auth-intro">هل تريد إنهاء جلستك على هذا الجهاز؟</p>
+        <form method="post">
+            <button class="auth-submit auth-logout-submit" type="submit">تسجيل الخروج</button>
+            <a class="auth-cancel" href="/">العودة إلى مساحة العمل</a>
+        </form>
+    </section>
+</main>

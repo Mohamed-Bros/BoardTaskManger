@@ -4,8 +4,11 @@
 @page "/workspace/{WorkspaceId:guid}"
 @page "/workspace/{WorkspaceId:guid}/{WorkspaceSlug}"
 @rendermode InteractiveServer
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
 @using TaskManger.Models
 @inject TaskManger.Services.BoardStateStore Store
+@inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager Navigation
 
 <PageTitle>TaskFlow</PageTitle>
@@ -19,6 +22,8 @@ else
     <div class="workspace">
         <WorkspaceSidebar State="State"
                          CurrentView="@CurrentView"
+                         CurrentUserName="@CurrentUserName"
+                         CurrentUserEmail="@CurrentUserEmail"
                          OnViewSelected="SetView"
                          OnWorkspaceSelected="SelectWorkspace"
                          OnWorkspaceCreated="AddWorkspace" />
@@ -30,15 +35,19 @@ else
                     <span class="chevron">‹</span>
                     <strong>@CurrentWorkspace.Name</strong>
                 </div>
-                @if (CurrentView == "board")
-                {
-                    <div class="top-actions">
+                <div class="top-actions">
+                    @if (CurrentView == "board")
+                    {
                         <label class="search-box">
                             <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>
                             <input placeholder="ابحث في البطاقات..." @bind="SearchText" @bind:event="oninput" />
                         </label>
-                    </div>
-                }
+                    }
+                    <button class="tool-button share-workspace-button" @onclick="OpenSharingModal">
+                        <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.6 6.6-4.2M8.7 13.4l6.6 4.2"/></svg>
+                        إدارة المساحة
+                    </button>
+                </div>
             </header>
 
             @switch (CurrentView)
@@ -80,12 +89,30 @@ else
                    OnDueDateChanged="OnDueDateChanged" />
 }
 
+@if (IsSharingWorkspace)
+{
+    <WorkspaceSharingModal Workspace="CurrentWorkspace"
+                           Members="SharingMembers"
+                           CanManage="CanManageWorkspace"
+                           Message="@SharingMessage"
+                           OnClose="CloseSharingModal"
+                           OnInvite="InviteWorkspaceMember"
+                           OnRename="RenameWorkspace"
+                           OnRemove="RemoveWorkspaceMember" />
+}
+
 @code {
     private BoardState State = new();
     private bool IsReady;
     private string SearchText = "";
     private BoardCard? SelectedCard;
     private string SelectedCardListTitle = "";
+    private string CurrentUserName = "";
+    private string CurrentUserEmail = "";
+    private bool IsSharingWorkspace;
+    private bool CanManageWorkspace;
+    private IReadOnlyList<TaskManger.Services.WorkspaceMemberInfo> SharingMembers = Array.Empty<TaskManger.Services.WorkspaceMemberInfo>();
+    private string SharingMessage = "";
     [Parameter] public Guid? WorkspaceId { get; set; }
     [Parameter] public string? WorkspaceSlug { get; set; }
 
@@ -105,7 +132,18 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        await Store.InitializeAsync();
+        var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = authenticationState.User;
+        var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            Navigation.NavigateTo("/login", forceLoad: true);
+            return;
+        }
+
+        CurrentUserName = user.FindFirstValue(ClaimTypes.Name) ?? user.FindFirstValue(ClaimTypes.Email) ?? "";
+        CurrentUserEmail = user.FindFirstValue(ClaimTypes.Email) ?? "";
+        await Store.InitializeAsync(userId);
         State = Store.State;
         IsReady = true;
     }
@@ -128,6 +166,47 @@ else
     }
 
     private Task PersistAsync() => Store.SaveAsync();
+
+    private async Task OpenSharingModal()
+    {
+        SharingMessage = "";
+        SharingMembers = await Store.GetWorkspaceMembersAsync(CurrentWorkspace.Id);
+        CanManageWorkspace = SharingMembers.Any(member =>
+            member.IsOwner && string.Equals(member.Email, CurrentUserEmail, StringComparison.OrdinalIgnoreCase));
+        IsSharingWorkspace = true;
+    }
+
+    private void CloseSharingModal() => IsSharingWorkspace = false;
+
+    private async Task InviteWorkspaceMember(string email)
+    {
+        SharingMessage = await Store.InviteMemberAsync(CurrentWorkspace.Id, email);
+        SharingMembers = await Store.GetWorkspaceMembersAsync(CurrentWorkspace.Id);
+    }
+
+    private async Task RenameWorkspace(string name)
+    {
+        var oldName = CurrentWorkspace.Name;
+        var error = await Store.RenameWorkspaceAsync(CurrentWorkspace.Id, name);
+        if (error is not null)
+        {
+            SharingMessage = error;
+            return;
+        }
+
+        if (!string.Equals(oldName, CurrentWorkspace.Name, StringComparison.Ordinal))
+        {
+            RecordActivity($"غيّرت اسم مساحة العمل من «{oldName}» إلى «{CurrentWorkspace.Name}»", CurrentWorkspace);
+            await PersistAsync();
+        }
+        SharingMessage = "تم حفظ اسم المساحة.";
+    }
+
+    private async Task RemoveWorkspaceMember(string email)
+    {
+        SharingMessage = await Store.RemoveWorkspaceMemberAsync(CurrentWorkspace.Id, email);
+        SharingMembers = await Store.GetWorkspaceMembersAsync(CurrentWorkspace.Id);
+    }
 
     private void SetView(string view)
     {

@@ -1,0 +1,94 @@
+@using TaskManger.Services
+@using TaskManger.Models
+
+<div class="modal-backdrop" role="presentation" @onclick="OnClose">
+    <section class="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title" @onclick:stopPropagation="true">
+        <button class="modal-close" aria-label="إغلاق" @onclick="OnClose">×</button>
+        <span class="modal-label">إعدادات مساحة العمل</span>
+        <h2 id="share-modal-title">@Workspace.Name</h2>
+        <p class="share-description">يدير منشئ المساحة اسمها والأشخاص المسموح لهم بالوصول إليها.</p>
+
+        @if (CanManage)
+        {
+            <form class="share-form share-rename-form" @onsubmit="SaveName" @onsubmit:preventDefault>
+                <label for="workspace-name">اسم مساحة العمل</label>
+                <div class="share-input-row">
+                    <input id="workspace-name" type="text" @bind="WorkspaceName" required maxlength="80" />
+                    <button class="auth-submit" type="submit">حفظ الاسم</button>
+                </div>
+            </form>
+            <form class="share-form" @onsubmit="Invite" @onsubmit:preventDefault>
+                <label for="invite-email">إضافة مستخدم بالبريد الإلكتروني</label>
+                <div class="share-input-row">
+                    <input id="invite-email" type="email" @bind="Email" required maxlength="254"
+                           placeholder="name@example.com" autocomplete="email" />
+                    <button class="auth-submit" type="submit">إضافة</button>
+                </div>
+            </form>
+        }
+        @if (!string.IsNullOrEmpty(Message))
+        {
+            <p class="share-message" role="status">@Message</p>
+        }
+
+        <h3 class="share-members-heading">الأشخاص الذين لديهم صلاحية الوصول</h3>
+        <ul class="share-members">
+            @foreach (var member in Members)
+            {
+                <li>
+                    <span class="share-avatar">@Initial(member.DisplayName, member.Email)</span>
+                    <span class="share-member-copy">
+                        <strong>@(member.IsPending ? member.Email : member.DisplayName)</strong>
+                        <span>@(member.IsOwner ? "مالك المساحة" : member.IsPending ? "بانتظار إنشاء الحساب" : member.Email)</span>
+                    </span>
+                    @if (member.IsPending)
+                    {
+                        <span class="pending-badge">دعوة معلّقة</span>
+                    }
+                    @if (CanManage && !member.IsOwner)
+                    {
+                        <button class="remove-member" type="button" @onclick="() => OnRemove.InvokeAsync(member.Email)">إزالة</button>
+                    }
+                </li>
+            }
+        </ul>
+        @if (!CanManage)
+        {
+            <p class="share-readonly-note">يمكنك عرض الأعضاء، لكن إدارة المساحة متاحة لمنشئها فقط.</p>
+        }
+    </section>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public BoardWorkspace Workspace { get; set; } = default!;
+    [Parameter] public IReadOnlyList<WorkspaceMemberInfo> Members { get; set; } = Array.Empty<WorkspaceMemberInfo>();
+    [Parameter] public bool CanManage { get; set; }
+    [Parameter] public string Message { get; set; } = "";
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<string> OnInvite { get; set; }
+    [Parameter] public EventCallback<string> OnRename { get; set; }
+    [Parameter] public EventCallback<string> OnRemove { get; set; }
+
+    private string Email = "";
+    private string WorkspaceName = "";
+    private Guid LoadedWorkspaceId;
+
+    protected override void OnParametersSet()
+    {
+        if (LoadedWorkspaceId == Workspace.Id) return;
+        LoadedWorkspaceId = Workspace.Id;
+        WorkspaceName = Workspace.Name;
+    }
+
+    private async Task Invite()
+    {
+        if (string.IsNullOrWhiteSpace(Email)) return;
+        await OnInvite.InvokeAsync(Email.Trim());
+        Email = "";
+    }
+
+    private Task SaveName() => OnRename.InvokeAsync(WorkspaceName.Trim());
+
+    private static string Initial(string displayName, string email) =>
+        string.IsNullOrWhiteSpace(displayName) ? email[..1].ToUpperInvariant() : displayName[..1].ToUpperInvariant();
+}

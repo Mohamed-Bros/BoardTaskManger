@@ -6,6 +6,9 @@
 # dotenv files
 .env
 
+# Legacy local SQLite database (not used by the hosted SQL Server app)
+/App_Data/taskflow.db*
+
 # User-specific files
 *.rsuser
 *.suo

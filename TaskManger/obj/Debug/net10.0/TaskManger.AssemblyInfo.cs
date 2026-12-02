@@ -10,10 +10,11 @@
 using System;
 using System.Reflection;
 
+[assembly: Microsoft.Extensions.Configuration.UserSecrets.UserSecretsIdAttribute("1f516c9a-4e95-43ed-bafc-d5b24998c854")]
 [assembly: System.Reflection.AssemblyCompanyAttribute("TaskManger")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+d6e977f0d4538c20a1ff2ef4d7be9e245e4e470f")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+56872ee338eb36a9d8c004d6486b0fc64a8492c2")]
 [assembly: System.Reflection.AssemblyProductAttribute("TaskManger")]
 [assembly: System.Reflection.AssemblyTitleAttribute("TaskManger")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

@@ -52,23 +52,27 @@
     </div>
 
     <div class="sidebar-user">
-        <div class="avatar">س</div>
+        <div class="avatar">@AvatarInitial</div>
         <div class="user-copy">
-            <strong>سارة أحمد</strong>
-            <span>مساحة العمل</span>
+            <strong>@CurrentUserName</strong>
+            <span>@CurrentUserEmail</span>
         </div>
+        <a href="/auth/logout" title="تسجيل الخروج">خروج</a>
     </div>
 </aside>
 
 @code {
     [Parameter, EditorRequired] public BoardState State { get; set; } = default!;
     [Parameter] public string CurrentView { get; set; } = "board";
+    [Parameter] public string CurrentUserName { get; set; } = "";
+    [Parameter] public string CurrentUserEmail { get; set; } = "";
     [Parameter] public EventCallback<string> OnViewSelected { get; set; }
     [Parameter] public EventCallback<BoardWorkspace> OnWorkspaceSelected { get; set; }
     [Parameter] public EventCallback<string> OnWorkspaceCreated { get; set; }
 
     private bool IsAddingWorkspace;
     private string NewWorkspaceName = "";
+    private string AvatarInitial => string.IsNullOrWhiteSpace(CurrentUserName) ? "؟" : CurrentUserName[..1].ToUpperInvariant();
 
     private void StartAddingWorkspace()
     {

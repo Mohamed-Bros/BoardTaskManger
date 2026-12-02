@@ -83,7 +83,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .nav-item svg { width: 20px; height: 20px; }
 .nav-item.active { background: #f0eefb; color: #5546a6; }
 
-.nav-section { border-top: 1px solid var(--line); margin-top: 12px; padding: 18px 12px; }
+.nav-section { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; border-top: 1px solid var(--line); margin-top: 12px; padding: 18px 12px; }
 .nav-section-title {
     height: 28px;
     display: flex;
@@ -114,6 +114,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .workspace-dot.blue { background: #4c9aff; }
 
 .sidebar-user {
+    flex-shrink: 0;
     margin-top: auto;
     height: 72px;
     border-top: 1px solid var(--line);
@@ -134,6 +135,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .user-copy strong { font-size: 13px; }
 .user-copy span { color: #97a0af; font-size: 11px; margin-top: 2px; }
 .sidebar-user button { margin-right: auto; border: 0; background: transparent; color: #97a0af; }
+.sidebar-user a { margin-right: auto; color: #6b778c; font-size: 11px; text-decoration: none; }
 
 .board-area { flex: 1; min-width: 0; height: 100%; background: #f7f8fa; display: flex; flex-direction: column; }
 .topbar {
@@ -206,12 +208,13 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .tool-button svg { width: 16px; height: 16px; }
 .board-hint { color: #97a0af; font-size: 12px; }
 
-.board-scroll { flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; padding: 18px 28px 24px; }
-.lists { height: 100%; display: flex; align-items: flex-start; gap: 14px; direction: rtl; }
+.board-scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; padding: 18px 28px 24px; }
+.lists { height: auto; min-height: 100%; display: flex; align-items: flex-start; gap: 14px; direction: rtl; }
 .list {
     width: 270px;
     min-width: 270px;
-    max-height: 100%;
+    max-height: none;
+    flex-shrink: 0;
     position: relative;
     background: #eef1f5;
     border-radius: 10px;
@@ -238,7 +241,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .list-menu-panel button:hover:not(:disabled) { background: #f4f6f9; }
 .list-menu-panel button:disabled { color: #b7bfcc; cursor: default; }
 .list-menu-panel .menu-delete { color: #de350b; border-top: 1px solid #f0f1f3; margin-top: 3px; padding-top: 7px; }
-.cards { overflow-y: auto; min-height: 20px; padding: 2px 0; scrollbar-width: thin; }
+.cards { overflow-y: visible; min-height: 20px; padding: 2px 0; }
 .card {
     background: #fff;
     border: 1px solid #e3e7ed;
@@ -400,12 +403,65 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .save-card { border: 0; background: #6554c0; color: #fff; }
 .delete-card { border: 1px solid #ffb5a7; background: #fff; color: #de350b; }
 
+.share-workspace-button svg { width: 16px; height: 16px; }
+.share-modal {
+    width: min(500px, calc(100vw - 32px));
+    max-height: 90vh;
+    overflow-y: auto;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 20px 50px rgba(9,30,66,.25);
+    padding: 26px;
+    direction: rtl;
+    position: relative;
+}
+.share-modal h2 { margin: 0; font-size: 19px; }
+.share-description { margin: 8px 0 20px; color: #6b778c; font-size: 12px; }
+.share-form label { display: block; margin-bottom: 7px; color: #6b778c; font-size: 12px; }
+.share-rename-form { margin-bottom: 16px; }
+.share-rename-form input { direction: rtl; text-align: right; }
+.share-input-row { display: flex; gap: 8px; }
+.share-input-row input { flex: 1; min-width: 0; height: 40px; border: 1px solid #dde3ec; border-radius: 7px; padding: 0 10px; direction: ltr; text-align: left; }
+.share-input-row .auth-submit { height: 40px; padding: 0 16px; }
+.share-message { margin: 10px 0 0; color: #5546a6; font-size: 12px; }
+.share-members-heading { margin: 22px 0 9px; font-size: 13px; }
+.share-members { display: grid; gap: 4px; padding: 0; margin: 0; list-style: none; }
+.share-members li { display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid #f0f1f3; }
+.share-avatar { width: 34px; height: 34px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; background: #f0eefb; color: #5546a6; font-size: 13px; font-weight: 700; }
+.share-member-copy { min-width: 0; display: flex; flex: 1; flex-direction: column; gap: 3px; }
+.share-member-copy strong { overflow: hidden; color: #344563; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.share-member-copy span { color: #97a0af; font-size: 10px; }
+.pending-badge { color: #8d6710; background: #fff5d6; border-radius: 10px; padding: 4px 7px; font-size: 10px; white-space: nowrap; }
+.remove-member { border: 0; background: transparent; color: #de350b; font-size: 11px; }
+.share-readonly-note { margin: 12px 0 0; color: #97a0af; font-size: 11px; }
+
+.auth-page { min-height: 100vh; overflow-y: auto; display: grid; place-items: center; padding: 32px 16px; background: #f4f6f9; direction: rtl; }
+.auth-card { width: min(440px, 100%); background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 30px; box-shadow: 0 14px 40px rgba(9,30,66,.08); }
+.auth-brand { display: flex; align-items: center; gap: 9px; color: var(--navy); font-size: 18px; font-weight: 750; text-decoration: none; }
+.auth-brand .brand-mark { width: 30px; height: 30px; padding-top: 6px; }
+.auth-brand .brand-mark span:first-child { height: 16px; }
+.auth-brand .brand-mark span:last-child { height: 10px; margin-top: 6px; }
+.auth-card h1 { margin: 24px 0 4px; font-size: 23px; }
+.auth-intro { margin: 0 0 20px; color: #6b778c; font-size: 13px; }
+.auth-card form label { display: block; margin: 14px 0 0; color: #344563; font-size: 12px; font-weight: 600; }
+.auth-card form label input { display: block; width: 100%; height: 42px; margin-top: 6px; border: 1px solid #dde3ec; border-radius: 7px; padding: 0 11px; direction: ltr; text-align: left; font-size: 14px; }
+.auth-card form label input:focus, .share-input-row input:focus { outline: 2px solid #d8d2f3; border-color: #6554c0; }
+.auth-submit { border: 0; border-radius: 7px; background: #6554c0; color: #fff; font-weight: 650; cursor: pointer; }
+.auth-card form > .auth-submit { width: 100%; height: 42px; margin-top: 18px; font-size: 13px; }
+.auth-logout-submit { width: 100%; height: 42px; margin-top: 18px; font-size: 13px; }
+.auth-cancel { display: block; margin-top: 14px; color: #6554c0; font-size: 12px; text-align: center; text-decoration: none; }
+.auth-error { border: 1px solid #ffb5a7; border-radius: 7px; background: #fff4f1; color: #bf2600; padding: 10px; font-size: 12px; }
+.signup-details { margin-top: 22px; border-top: 1px solid #edf0f4; padding-top: 15px; }
+.signup-details summary { color: #5546a6; cursor: pointer; font-size: 12px; font-weight: 650; }
+.signup-details[open] summary { margin-bottom: 12px; }
+.field-hint { color: #97a0af; font-weight: 400; }
+
 #blazor-error-ui { display: none; }
 
 @media (max-width: 900px) {
     .sidebar { width: 68px; min-width: 68px; }
     .brand { justify-content: center; padding: 0; }
-    .brand > span, .nav-item span, .nav-section, .user-copy, .sidebar-user button { display: none; }
+    .brand > span, .nav-item span, .nav-section, .user-copy, .sidebar-user button, .sidebar-user a { display: none; }
     .main-nav { padding: 18px 10px; }
     .nav-item { justify-content: center; padding: 0; }
     .sidebar-user { justify-content: center; padding: 0; }
