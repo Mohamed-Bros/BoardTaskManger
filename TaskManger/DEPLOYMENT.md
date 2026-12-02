@@ -17,7 +17,7 @@ In the website's **Environment Variables** settings, add:
 | `ConnectionStrings__TaskFlow` | The SQL Server connection string copied from MonsterASP |
 | `ASPNETCORE_ENVIRONMENT` | `Production` |
 
-Save the settings before publishing so the app can connect to SQL Server during its first startup. Keep the connection string private: do not put it in `appsettings.json`, GitHub, or a message. The checked-in `appsettings.json` intentionally contains no database credentials.
+Save the settings before publishing so the app can connect to SQL Server during its first startup. Keep the connection string private: do not put it in any `appsettings*.json` file, GitHub, or a message. `appsettings.Production.json` contains only non-secret production logging and host settings; the database connection string must be configured as the `ConnectionStrings__TaskFlow` environment variable in MonsterASP.
 
 For local development, put the connection string in .NET user secrets instead:
 
